@@ -1,4 +1,5 @@
 /** Pure, conservative funding-request normalization. No CRM writes or inferred consent. */
+import type { FundingEvidence } from '@/lib/funding-consent';
 export type FundingClassification = 'business' | 'personal' | 'real_estate' | 'other' | 'unknown';
 export type RequestedAmount = {
   type: 'exact' | 'range' | 'minimum' | 'unknown';
@@ -71,6 +72,7 @@ export function normalizeFundingContext(input: {
   formId: string;
   submissionId: string;
   amount: unknown;
+  fundingEvidence?: FundingEvidence;
   sessionId?: string;
   partnerId?: string;
   referralCode?: string;
@@ -85,9 +87,9 @@ export function normalizeFundingContext(input: {
     schema_version: 1 as const,
     request_id: fundingRequestId(input.formId, input.submissionId),
     request_amount: normalizeRequestedAmount(input.amount),
-    funding_classification: 'unknown' as FundingClassification,
+    funding_classification: input.fundingEvidence?.classification || 'unknown' as FundingClassification,
     funding_purpose: null,
-    consent: { status: 'not_collected' as const, granted: false, version: null, recorded_at: null },
+    consent: input.fundingEvidence?.consent || { status: 'not_collected' as const, granted: false, version: null, recorded_at: null },
     attribution: {
       verification: input.verifiedAttribution?.status === 'verified_link' ? 'verified_link' as const : 'unverified' as const,
       click_verified: false as const,

@@ -17,7 +17,8 @@ Validation boundary: Production is READY; the repaired dropdown and tracking pro
 
 ## Phase 4 — Consent and funding classification (High)
 
-- [ ] Inspect existing funding forms, consent requirements and canonical schema; define explicit versioned contact/privacy consent and funding classification.
+- [x] Inspect existing funding forms, consent requirements and canonical schema; define explicit versioned contact/privacy consent and funding classification.
+- [ ] Publish the existing Tally drafts only after backend checks, deployment and privacy notice review; verify both form layouts without submitting.
 - [ ] Implement applicant-facing consent and classification inputs in existing intake surfaces; preserve manual review for missing evidence.
 - [ ] Map affirmative consent, version, timestamp and reviewed classification into the canonical record without inferring consent.
 - [ ] Add regression tests for affirmative, absent, declined and malformed inputs.
