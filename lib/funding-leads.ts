@@ -119,6 +119,7 @@ const number = (value?: number) => Number.isFinite(value) ? { number: value } : 
 const select = (value?: string) => value ? { select: { name: value } } : undefined;
 const status = (value?: string) => value ? { status: { name: value } } : undefined;
 const checkbox = (value: boolean) => ({ checkbox: value });
+const auditText = (value: string) => value.length <= 2000 ? text(value) : ({rich_text: (value.match(/[\s\S]{1,1000}/gu) || []).map(content => ({type:'text', text:{content}}))});
 
 function propText(prop: any): string {
   if (!prop) return '';
@@ -241,6 +242,7 @@ function normalizeFundingLead(submission: ParsedTallySubmission, verifiedAttribu
     formId: submission.formId,
     submissionId: submission.submissionId,
     amount: requestedRaw,
+    fundingEvidence: submission.fundingEvidence,
     sessionId: asString(submission.hidden.session_id),
     partnerId: asString(submission.hidden.partner_id),
     referralCode: asString(submission.hidden.referral_code),
@@ -272,7 +274,7 @@ function normalizeFundingLead(submission: ParsedTallySubmission, verifiedAttribu
       ? `PCC active-link ownership verified; actual referral click not verified.`
       : referralCode || submission.hidden.partner_id
         ? 'Partner attribution remains unverified pending PCC studio-link evidence.' : '',
-    'Funding purpose/classification and affirmative contact consent not established; manual review required.'
+    'Applicant classification: ' + requestContext.funding_classification + '; consent evidence: ' + requestContext.consent.status + '. Manual review required. No credit inquiry or lender submission authorized.'
   ].filter(Boolean).join(' ');
 
   return {
@@ -372,8 +374,10 @@ function buildProperties(input: FundingLeadInput, existing?: any) {
     'Lead Priority': isExisting ? undefined : select('Warm'),
     'Funding Readiness Tier': isExisting ? undefined : select('Manual Review'),
     'Manual Review Recommended': isExisting ? undefined : checkbox(true),
-    // No verified funding classification exists on the current full application.
-    'Lead Type': undefined,
+    // Applicant-stated classification is not operator approval. Do not overwrite reviewed types.
+    'Lead Type': isExisting ? undefined : select(({business:'Business Funding', personal:'Personal / Startup Funding', real_estate:'Real Estate Funding', other:'Other', unknown:'Manual Review'})[input.requestContext.funding_classification]),
+    'Consent Received': checkbox(input.requestContext.consent.granted),
+    'Consent Timestamp': input.requestContext.consent.granted && input.requestContext.consent.recorded_at ? { date: { start: input.requestContext.consent.recorded_at } } : undefined,
     Source: isExisting ? undefined : select('Tally'),
     'Lead Source Asset': isExisting ? undefined : select('Tally'),
     'Intake Channel': isExisting ? undefined : select(intakeChannel(input)),
@@ -393,7 +397,7 @@ function buildProperties(input: FundingLeadInput, existing?: any) {
       ? `Potential related intake request (unverified; review before linking): ${input.continuity.candidate_request_id}.`
       : input.continuity?.status === 'ambiguous'
         ? 'Several possible related intake requests; manual reconciliation required.' : ''].filter(Boolean).join(' ')),
-    'API Payload': text(safeAuditEnvelope(input))
+    'API Payload': auditText(safeAuditEnvelope(input))
   });
 }
 

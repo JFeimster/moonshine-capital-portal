@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto';
+import { fundingEvidence, type FundingEvidence } from '@/lib/funding-consent';
 
 export type TallyFormKind =
   | 'funding_agent_join'
@@ -60,6 +61,7 @@ export type ParsedTallySubmission = {
   fields: Record<string, unknown>;
   hidden: Record<string, string>;
   consentToContact?: boolean;
+  fundingEvidence?: FundingEvidence;
 };
 
 const choice = (entries: Array<[string, string]>) => Object.fromEntries(entries);
@@ -369,7 +371,8 @@ export function parseTallySubmission(payload: TallyWebhookPayload): ParsedTallyS
     createdAt: cleanString(payload.data?.createdAt || payload.createdAt) || undefined,
     fields,
     hidden,
-    consentToContact: tallyConsent(rawFields, mapping)
+    consentToContact: tallyConsent(rawFields, mapping),
+    ...((mapping.kind === 'funding_intake' || mapping.kind === 'funding_application') ? { fundingEvidence: fundingEvidence(formId, rawFields, cleanString(payload.data?.createdAt)) } : {})
   };
 }
 
