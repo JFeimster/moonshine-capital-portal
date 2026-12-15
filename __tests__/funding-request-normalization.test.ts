@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fundingRequestId, normalizeFundingContext, normalizeRequestedAmount } from '../lib/funding-request-normalization';
+import { fundingRequestId, normalizeFundingContext, normalizeRequestedAmount, requestedAmountReportingBand } from '../lib/funding-request-normalization';
 
 describe('canonical funding request normalization', () => {
   it('keeps an exact requested amount exact', () => {
@@ -15,6 +15,16 @@ describe('canonical funding request normalization', () => {
     expect(normalizeRequestedAmount('around $50k')).toEqual({type: 'unknown', original: 'around $50k'});
     expect(normalizeRequestedAmount('$150k - $50k').type).toBe('unknown');
   });
+  it('populates existing Notion bands without inferring an exact requested amount', () => {
+    const bounded = normalizeRequestedAmount('$100,000 - $149,999');
+    expect(bounded.exact).toBeUndefined();
+    expect(requestedAmountReportingBand(bounded)).toBe('$100K–$250K');
+    expect(requestedAmountReportingBand(normalizeRequestedAmount('$0 - $25,000'))).toBe('$10K–$25K');
+    expect(requestedAmountReportingBand(normalizeRequestedAmount('$5M+'))).toBe('$500K+');
+    expect(requestedAmountReportingBand(normalizeRequestedAmount('$100K+'))).toBe('Unknown');
+    expect(requestedAmountReportingBand(normalizeRequestedAmount('not sure'))).toBe('Unknown');
+  });
+
   it('replays the same submission but never merges two requests by session', () => {
     expect(fundingRequestId('w4R2Ad', 'abc')).toBe(fundingRequestId('w4R2Ad', 'abc'));
     expect(fundingRequestId('w4R2Ad', 'abc')).not.toBe(fundingRequestId('w4R2Ad', 'def'));
