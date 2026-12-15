@@ -1,4 +1,5 @@
 import { ParsedTallySubmission, asString } from '@/lib/tally-webhook';
+import { fundingRequestId, normalizeFundingContext } from '@/lib/funding-request-normalization';
 
 const NOTION_VERSION = '2022-06-28';
 const NOTION_API_BASE = 'https://api.notion.com/v1';
@@ -48,6 +49,7 @@ type FundingLeadInput = {
   utmContent: string;
   utmTerm: string;
   originalRequestedRange: string;
+  requestContext: ReturnType<typeof normalizeFundingContext>;
   notes: string;
 };
 
@@ -187,10 +189,8 @@ export function bankAccountClassification(value: unknown) {
 }
 
 export function externalLeadIdForSubmission(submission: ParsedTallySubmission): string {
-  const sessionId = asString(submission.hidden.session_id);
-  return sessionId
-    ? `tally-session:${sessionId}`
-    : `tally:${submission.formId}:${submission.submissionId}`;
+  // Public session IDs only correlate submissions; they cannot merge requests.
+  return fundingRequestId(submission.formId, submission.submissionId);
 }
 
 export function shouldIgnoreFundingStage(existingStage: FundingStage | undefined, incomingStage: FundingStage): boolean {
@@ -227,11 +227,25 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
   const requestedRaw = submission.kind === 'funding_application'
     ? submission.fields.requestedAmountRangeRaw
     : submission.fields.requestedAmount;
-  const requestedAmount = parseMoneyValue(requestedRaw);
-  const requestedRange = requestedAmountBand(requestedAmount);
+  const requestContext = normalizeFundingContext({
+    formId: submission.formId,
+    submissionId: submission.submissionId,
+    amount: requestedRaw,
+    sessionId: asString(submission.hidden.session_id),
+    partnerId: asString(submission.hidden.partner_id),
+    referralCode: asString(submission.hidden.referral_code),
+    utmSource: asString(submission.hidden.utm_source),
+    utmMedium: asString(submission.hidden.utm_medium),
+    utmCampaign: asString(submission.hidden.utm_campaign),
+    utmContent: asString(submission.hidden.utm_content)
+  });
+  const requestedAmount = requestContext.request_amount.type === 'exact'
+    ? requestContext.request_amount.exact : undefined;
+  const requestedRange = requestedAmount === undefined ? undefined : requestedAmountBand(requestedAmount);
   const averageMonthlyRevenue = parseMoneyValue(submission.fields.averageMonthlyRevenue);
   const bank = bankAccountClassification(submission.fields.bankAccountOwnership);
-  const originalRequestedRange = submission.kind === 'funding_application' ? asString(requestedRaw) : '';
+  const originalRequestedRange = requestContext.request_amount.type !== 'exact'
+    ? requestContext.request_amount.original : '';
   const referralCode = asString(submission.hidden.referral_code);
   const referralPartner = asString(submission.hidden.referral_partner);
 
@@ -242,7 +256,8 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
       ? 'DOB and residential address fields are intentionally excluded from the Funding Leads projection.'
       : '',
     referralCode ? `Referral code: ${referralCode}.` : '',
-    referralPartner ? `Referral partner: ${referralPartner}.` : ''
+    referralPartner ? `Unverified referral partner hint: ${referralPartner}.` : '',
+    'Funding purpose/classification and affirmative contact consent not established; manual review required.'
   ].filter(Boolean).join(' ');
 
   return {
@@ -274,6 +289,7 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
     utmContent: asString(submission.hidden.utm_content),
     utmTerm: asString(submission.hidden.utm_term),
     originalRequestedRange,
+    requestContext,
     notes
   };
 }
@@ -297,7 +313,8 @@ function safeAuditEnvelope(input: FundingLeadInput) {
     submission_id: input.submissionId,
     webhook_event_id: input.eventId,
     stage: input.stage,
-    external_lead_id: input.externalLeadId
+    external_lead_id: input.externalLeadId,
+    funding_context: input.requestContext
   });
 }
 
@@ -338,7 +355,8 @@ function buildProperties(input: FundingLeadInput, existing?: any) {
     'Lead Priority': isExisting ? undefined : select('Warm'),
     'Funding Readiness Tier': isExisting ? undefined : select('Manual Review'),
     'Manual Review Recommended': isExisting ? undefined : checkbox(true),
-    'Lead Type': isExisting ? undefined : select('Business Funding'),
+    // No verified funding classification exists on the current full application.
+    'Lead Type': undefined,
     Source: isExisting ? undefined : select('Tally'),
     'Lead Source Asset': isExisting ? undefined : select('Tally'),
     'Intake Channel': isExisting ? undefined : select(intakeChannel(input)),
@@ -404,6 +422,21 @@ function assertIdentityCompatible(existing: any, input: FundingLeadInput) {
   }
 }
 
+/** Historical session IDs are untrusted hints, never sufficient for merging requests. */
+export function legacySessionLeadId(sessionId: unknown): string | undefined {
+  const value = asString(sessionId);
+  return value ? `tally-session:${value}` : undefined;
+}
+
+/** Exact persisted audit receipt required for replay compatibility. */
+export function legacyReceiptMatchesSubmission(
+  audit: FundingAuditEnvelope,
+  formId: string,
+  submissionId: string
+): boolean {
+  return audit.form_id === formId && audit.submission_id === submissionId;
+}
+
 function isReplay(existing: any, input: FundingLeadInput) {
   const audit = readAuditEnvelope(existing);
   return propText(existing?.properties?.['Webhook Event ID']) === input.eventId || audit.submission_id === input.submissionId;
@@ -414,6 +447,36 @@ export async function upsertFundingLead(submission: ParsedTallySubmission): Prom
     const input = normalizeFundingLead(submission);
     const { databaseId } = config();
     const existing = await canonicalFundingLead(input.externalLeadId);
+
+    // Legacy session key is only a lookup hint. Never merge two separate requests.
+    if (!existing) {
+      const legacyId = legacySessionLeadId(submission.hidden.session_id);
+      if (legacyId) {
+        const legacyMatches = await queryByExternalLeadId(legacyId);
+        const verified = legacyMatches.filter((page) =>
+          legacyReceiptMatchesSubmission(readAuditEnvelope(page), input.formId, input.submissionId)
+        );
+        if (verified.length > 1 || (verified.length === 0 && legacyMatches.some((page) => {
+          const receipt = readAuditEnvelope(page);
+          return !receipt.form_id || !receipt.submission_id;
+        }))) {
+          throw Object.assign(new Error('Legacy session receipt is ambiguous; manual review required'), {
+            publicStatus: 409,
+            retryable: false
+          });
+        }
+        if (verified.length === 1) {
+          assertIdentityCompatible(verified[0], input);
+          return {
+            success: true,
+            status: 200,
+            result: 'duplicate_replayed',
+            notionId: verified[0].id,
+            externalLeadId: legacyId
+          };
+        }
+      }
+    }
     assertIdentityCompatible(existing, input);
 
     if (existing && isReplay(existing, input)) {
