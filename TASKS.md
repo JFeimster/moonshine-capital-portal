@@ -49,16 +49,17 @@ No new HubSpot properties, no automatic retry after uncertain CRM creation, no l
 ## Phase 7 — Broker profiles and Affiliate Link Studio (Medium)
 
 - [x] Confirm current PCC catalog destination is active, owner-approved, public and distribution enabled.
-- [x] Add shared widget to existing portal registry and broker pages; use partner-specific links only with exact PCC ownership and destination verification. CI/runtime validation pending.
-- [ ] Preserve partner ownership, approval gates and existing redirect contracts; avoid duplicate registries.
+- [x] Add shared widget to existing portal registry and broker pages; use partner-specific links only with exact PCC ownership and destination verification. Portal #160 and PCC #136 merged; authenticated runtime validation pending.
+- [x] Preserve partner ownership, approval gates and existing redirect contracts; no duplicate registries (merged PRs and CI).
 - [ ] Validate eligible versus ineligible partner access and link generation.
 
 ## Phase 8 — Attribution reporting (Medium)
 
-- [ ] Define redirect requests, verified link ownership, submitted funding requests and funded outcomes as distinct metrics.
-- [ ] Reuse existing PCC link identifiers and canonical Notion request IDs for reporting.
-- [ ] Implement partner/campaign reporting with verified attribution and explicit unverified categories.
-- [ ] Validate aggregation, deduplication and access controls; do not represent verified ownership as proof of an individual click.
+- [x] Define separate metrics for recorded resolver requests, verified link ownership, quote/full application requests and operational funded status (PCC #137).
+- [x] Reuse existing PCC link identifiers, canonical Notion request IDs, and durable studio resolver counters (PCC #137).
+- [x] Implement partner/campaign reporting with verified, unmatched and unverified categories (PCC #137 merged).
+- [x] Automated aggregation and deduplication tests passed; operator-only organization-scoped report merged. Verified ownership is not click proof.
+- [ ] Confirm authenticated production report rendering and access behavior; no additional controlled applications required.
 
 ## Working rules
 
