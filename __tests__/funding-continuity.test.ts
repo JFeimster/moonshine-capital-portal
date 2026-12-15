@@ -110,3 +110,37 @@ describe('Step 1 and Step 2 candidate continuity', () => {
     expect(audit.funding_context.consent.granted).toBe(false);
   });
 });
+
+describe('production Notion tracking attribution projection', () => {
+  it.each([true, false])('persists tracking ID only when PCC verifies ownership (%s)', async (verified) => {
+    vi.stubEnv('NOTION_API_KEY', 'test-only');
+    vi.stubEnv('NOTION_FUNDING_LEADS_DB_ID', 'test-db');
+    vi.stubEnv('PCC_ATTRIBUTION_READ_TOKEN', 'a'.repeat(40));
+    vi.stubEnv('PCC_ATTRIBUTION_VERIFY_URL', 'https://pcc.example.com/api/funding/attribution');
+    const slug = 'p-' + 'a'.repeat(32);
+    const writes: Array<Record<string, any>> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      if (String(url).includes('pcc.example.com')) return {
+        ok: verified, status: verified ? 200 : 422,
+        json: async () => ({ verified, link_slug: slug, partner_id: 'partner-1', tracking_link_id: 'link-1', click_verified: false })
+      };
+      if (String(url).endsWith('/query')) return { ok: true, json: async () => ({ results: [] }) };
+      writes.push(JSON.parse(String(init.body)).properties);
+      return { ok: true, json: async () => ({ id: 'new-page' }) };
+    }));
+    const result = await upsertFundingLead({
+      ...submission('w4R2Ad', 'tracking-test'),
+      hidden: { referral_code: slug, tracking_link_id: 'public-forged-id' }
+    });
+    expect(result.success).toBe(true);
+    expect(writes).toHaveLength(1);
+    const properties = writes[0];
+    expect(properties['Tracking Link ID']?.rich_text[0].text.content).toBe(verified ? 'link-1' : undefined);
+    expect(properties['Partner ID']?.rich_text[0].text.content).toBe(verified ? 'partner-1' : undefined);
+    expect(properties['Requested Amount Range'].select.name).toBe('$100K–$250K');
+    const audit = JSON.parse(properties['API Payload'].rich_text[0].text.content);
+    expect(audit.funding_context.attribution.referral_code).toBe(slug);
+    expect(audit.funding_context.attribution.tracking_link_id).toBe(verified ? 'link-1' : null);
+    expect(audit.funding_context.attribution.click_verified).toBe(false);
+  });
+});
