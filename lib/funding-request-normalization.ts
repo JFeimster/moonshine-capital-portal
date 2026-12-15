@@ -75,6 +75,7 @@ export function normalizeFundingContext(input: {
   partnerId?: string;
   referralCode?: string;
   trackingLinkId?: string;
+  verifiedAttribution?: { status: 'verified_link' | 'unverified' | 'not_configured' | 'verification_unavailable' | 'rejected'; partnerId?: string; trackingLinkId?: string };
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -88,11 +89,14 @@ export function normalizeFundingContext(input: {
     funding_purpose: null,
     consent: { status: 'not_collected' as const, granted: false, version: null, recorded_at: null },
     attribution: {
-      verification: 'unverified' as const,
+      verification: input.verifiedAttribution?.status === 'verified_link' ? 'verified_link' as const : 'unverified' as const,
+      click_verified: false as const,
+      verified_partner_id: input.verifiedAttribution?.status === 'verified_link' ? input.verifiedAttribution.partnerId || null : null,
       session_id: input.sessionId || null,
       partner_id: input.partnerId || null,
       referral_code: input.referralCode || null,
-      tracking_link_id: input.trackingLinkId || null,
+      tracking_link_id: input.verifiedAttribution?.status === 'verified_link'
+        ? input.verifiedAttribution.trackingLinkId || null : null,
       utm_source: input.utmSource || null,
       utm_medium: input.utmMedium || null,
       utm_campaign: input.utmCampaign || null,
