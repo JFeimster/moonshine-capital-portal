@@ -27,13 +27,16 @@ Validation boundary: Production is READY; the repaired dropdown and tracking pro
 
 ## Phase 5 — Request-safe HubSpot synchronization (High)
 
-- [x] Inspect PCC's existing applicant contact/deal adapter and HubSpot pipeline.
-- [ ] Merge and deploy PCC [PR #131](https://github.com/JFeimster/partner-command-center/pull/131) for strict existing-deal binding.
-- [ ] Establish a unique CRM request-key property and atomic create/upsert contract before automatic new deal creation.
-- [ ] Establish request-key-safe deal binding; never merge independent funding requests by email alone.
-- [ ] Implement a consent-, classification- and operator-approval-gated dispatch using the existing canonical record.
-- [ ] Test idempotency, retries, identity conflicts and redacted payloads with mocked integrations.
+- [x] Inspect existing PCC applicant contact/deal adapter and HubSpot pipeline.
+- [x] Merge strict existing-deal binding (PCC [#131](https://github.com/JFeimster/partner-command-center/pull/131)).
+- [x] Replace custom HubSpot request-key dependency with durable application-owned reservations and native deal ID bindings (PCC [#132](https://github.com/JFeimster/partner-command-center/pull/132)); binding migration applied to platform-core.
+- [x] Implement consent-bound planning (Portal #159), single reserved create and canonical Notion loader (PCC [#133](https://github.com/JFeimster/partner-command-center/pull/133)).
+- [x] Implement evidence-bound operator approval and exact existing-deal reconciliation in PCC /operator/funding (PCC [#134](https://github.com/JFeimster/partner-command-center/pull/134)); approval migration applied.
+- [x] Add mocked concurrency, replay, uncertain response, identity and approval evidence tests; merged PR CI passed.
+- [ ] Wire persisted approval loader to an authorized dispatch invocation and complete production operator interface validation. Source controls are merged; live runtime not independently verified.
 - [ ] Obtain explicit authorization for live CRM writes before enabling dispatch; verify outcomes without additional test submissions unless separately authorized.
+
+No new HubSpot properties, no automatic retry after uncertain CRM creation, no live dispatch, no new applicant records. Implementation foundation is merged; activation remains separate.
 
 ## Phase 6 — Widget UX (Medium)
 
