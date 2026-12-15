@@ -75,10 +75,11 @@ NOTION_FUNDING_LEADS_DB_ID
 
 `External Lead ID` is the idempotent external key.
 
-- If a `session_id` is present, both funding stages resolve to `tally-session:<session_id>` so Step 2 can enrich the same lead.
-- Otherwise the receiver uses `tally:<formId>:<submissionId>` to avoid accidental cross-business merging.
-- Replayed webhook events do not create duplicate records.
-- Identity conflicts return `409` instead of overwriting another applicant.
+- Every funding submission is identified by `tally:<formId>:<submissionId>`; a public `session_id` must never merge distinct requests.
+- When two steps share a session and email, the other step is a **candidate for manual review**, never an automatic merge.
+- Historical `tally-session:` receipts are only reused when the **form and submission ID match exactly**; ambiguous histories require review.
+- Applicant-selected funding ranges remain ranges, with their original bounds in the versioned audit and an existing Notion reporting bucket.
+- Replayed webhook events do not create duplicate records. Identity conflicts return `409`.
 
 The full `w4R2Ad` Tally form currently collects DOB and residential-address data. Those fields are intentionally **not mapped into the Funding Leads projection** by this receiver. The Notion lead record only receives operational fields needed for funding review, attribution, and workflow state.
 
@@ -93,7 +94,7 @@ Funding Leads `API Payload` stores only a small audit envelope such as:
   "submission_id": "sub_...",
   "webhook_event_id": "evt_...",
   "stage": "funding_intake",
-  "external_lead_id": "tally-session:..."
+  "external_lead_id": "tally:dWvEqN:sub_..."
 }
 ```
 
@@ -123,3 +124,17 @@ It is not part of the required normalization path.
 - `500` — unexpected processing failure
 
 Detailed adapter/storage errors are logged server-side; public webhook responses do not expose secrets, database IDs, or internal configuration values.
+
+## Phase 2 — Verified partner attribution and CRM handoff
+
+The canonical Tally receiver continues to own funding-request persistence. **Partner Command Center (PCC) remains the identity, link, and destination registry authority.**
+
+- A browser/Tally `partner_id`, `referral_partner`, or `referral_code` is an **unverified hint**. A canonical Notion `Partner ID` is populated only after PCC validates a live approved studio link and its active owning partner.
+- An approved studio-link slug uses `p-<32 hex characters>`. Until the widget's referral propagation is implemented, the existing Tally `referral_code` hidden field is used **only when it contains that exact slug**. Other referral codes remain review hints.
+- The portal calls PCC's **read-only** `POST /api/funding/attribution` verification endpoint through server-side `PCC_ATTRIBUTION_VERIFY_URL` and `PCC_ATTRIBUTION_READ_TOKEN`. The PCC endpoint uses the same shared read token and its existing Supabase service-role configuration. Configure these **only after** the PCC verification route has been reviewed and deployed; do not expose either secret to Tally/browser code.
+- PCC checks partner/link ownership and the latest registry's public, active, verified destination policy. It does not invoke the redirect RPC, increment link click counters, verify an actual visitor click, or grant contact consent.
+- A missing token, unavailable PCC endpoint, or mismatched partner leaves the partner **unverified**; the existing funding intake still persists to Notion under manual review.
+- No new CRM pipeline is introduced. `lib/funding-crm-handoff.ts` prepares the field contract for PCC's existing HubSpot applicant contact/deal adapter **but does not execute CRM writes**. The current Tally form has no verified affirmative contact/privacy consent or funding classification; the contract therefore blocks handoff. The existing PCC HubSpot deal matching can fall back to email, so any eventual caller must bind an explicit reviewed deal ID (or implement request-key-safe deal matching) rather than risk merging independent requests.
+- DOB, residential addresses, and raw signed Tally webhook bodies are never exported into PCC or HubSpot.
+
+**Rollout prerequisites:** Deploy and independently validate the PCC read-only endpoint; configure matching server-only tokens; verify that the current funding destination is approved in PCC's registry; implement permitted slug forwarding in the widget (Phase 3); record affirmative versioned consent and operator-reviewed funding classification before activating a CRM dispatch. No live CRM test writes are authorized by this documentation.
