@@ -18,15 +18,18 @@ Validation boundary: Production is READY; the repaired dropdown and tracking pro
 ## Phase 4 — Consent and funding classification (High)
 
 - [x] Inspect existing funding forms, consent requirements and canonical schema; define explicit versioned contact/privacy consent and funding classification.
-- [ ] Publish the existing Tally drafts only after backend checks, deployment and privacy notice review; verify both form layouts without submitting.
-- [ ] Implement applicant-facing consent and classification inputs in existing intake surfaces; preserve manual review for missing evidence.
-- [ ] Map affirmative consent, version, timestamp and reviewed classification into the canonical record without inferring consent.
-- [ ] Add regression tests for affirmative, absent, declined and malformed inputs.
-- [ ] Validate schema compatibility and document the rollout boundary before enabling CRM dispatch.
+- [x] Publish existing Tally drafts after backend deployment (both returned PUBLISHED).
+- [ ] Verify both published form layouts without submitting; runtime consent capture has not been independently tested.
+- [x] Implement applicant-facing consent and classification inputs in existing intake surfaces; preserve manual review for missing evidence. Both forms published December 15, 2026.
+- [x] Map affirmative consent, version, timestamp and applicant classification into the canonical record without inferring consent (PR #158; operator review still required).
+- [x] Add regression tests for affirmative, absent, declined and malformed inputs (PR #158, CI passed).
+- [x] Validate schema compatibility and document the rollout boundary before enabling CRM dispatch.
 
 ## Phase 5 — Request-safe HubSpot synchronization (High)
 
-- [ ] Inspect and reuse PCC's existing applicant contact/deal adapter and HubSpot pipeline.
+- [x] Inspect PCC's existing applicant contact/deal adapter and HubSpot pipeline.
+- [ ] Merge and deploy PCC [PR #131](https://github.com/JFeimster/partner-command-center/pull/131) for strict existing-deal binding.
+- [ ] Establish a unique CRM request-key property and atomic create/upsert contract before automatic new deal creation.
 - [ ] Establish request-key-safe deal binding; never merge independent funding requests by email alone.
 - [ ] Implement a consent-, classification- and operator-approval-gated dispatch using the existing canonical record.
 - [ ] Test idempotency, retries, identity conflicts and redacted payloads with mocked integrations.

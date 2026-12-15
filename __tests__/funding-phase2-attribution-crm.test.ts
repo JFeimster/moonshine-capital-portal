@@ -61,7 +61,7 @@ describe('PCC partner link evidence', () => {
 
 describe('PCC existing HubSpot applicant adapter handoff', () => {
   const attribution = { status: 'verified_link' as const, partnerId: 'partner-uuid', trackingLinkId: 'link-uuid', clickVerified: false as const };
-  const consent = { contact: true as const, privacy: true as const, version: 'funding-2026-12', capturedAt: '2026-12-15T10:00:00Z' };
+  const consent = { contact: true as const, privacy: true as const, version: 'funding-2026-12-15-v1', capturedAt: '2026-12-15T10:00:00.000Z' };
 
   it('blocks writing applicant CRM records without operator approval, consent and case-safe deal ID', () => {
     const plan = planFundingApplicantHandoff(submission, attribution, {
@@ -74,8 +74,8 @@ describe('PCC existing HubSpot applicant adapter handoff', () => {
   });
 
   it('maps only reviewed, consented and case-bound applicant data without synthetic qualifications', () => {
-    const plan = planFundingApplicantHandoff(submission, attribution, {
-      operatorApproved: true, consent, classification: 'personal', existingHubSpotDealId: 'deal-123'
+    const plan = planFundingApplicantHandoff({...submission, fundingEvidence: {classification: 'personal', consent: {status: 'granted', granted: true, version: consent.version, recorded_at: consent.capturedAt, contact: 'yes', privacy: 'yes'}}}, attribution, {
+      operatorApproved: true, consent, classification: 'personal', existingHubSpotDealId: '123'
     });
     expect(plan.ready).toBe(true);
     if (!plan.ready) throw new Error('expected handoff');
@@ -83,6 +83,6 @@ describe('PCC existing HubSpot applicant adapter handoff', () => {
     expect(plan.applicant.business_name).toBe('');
     expect(plan.applicant.desired_funding_amount).toBe('$1M - $5M');
     expect(plan.applicant.status).toBe('manual_review');
-    expect(plan.applicant.preferred_deal_id).toBe('deal-123');
+    expect(plan.applicant.preferred_deal_id).toBe('123');
   });
 });

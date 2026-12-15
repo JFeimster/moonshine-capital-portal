@@ -2,6 +2,7 @@ import type { ParsedTallySubmission } from '@/lib/tally-webhook';
 import { asString } from '@/lib/tally-webhook';
 import { fundingRequestId, normalizeRequestedAmount } from '@/lib/funding-request-normalization';
 import type { VerifiedFundingAttribution } from '@/lib/funding-partner-attribution';
+import { FUNDING_NOTICE_VERSION } from '@/lib/funding-consent';
 
 export type FundingHandoffDecision = {
   operatorApproved: boolean;
@@ -27,7 +28,16 @@ export function planFundingApplicantHandoff(
     || !decision.consent.version || Number.isNaN(Date.parse(decision.consent.capturedAt))) {
     blockers.push('affirmative_versioned_consent_required');
   }
-  if (decision.classification === 'unknown') blockers.push('funding_classification_required');
+  const recorded = submission.fundingEvidence?.consent;
+  if (!recorded || recorded.status !== 'granted' || recorded.granted !== true || recorded.contact !== 'yes' || recorded.privacy !== 'yes'
+      || recorded.version !== FUNDING_NOTICE_VERSION || !recorded.recorded_at
+      || decision.consent?.version !== recorded.version || decision.consent?.capturedAt !== recorded.recorded_at) {
+    blockers.push('canonical_consent_evidence_required');
+  }
+  if (!['business','personal','real_estate','other'].includes(decision.classification)
+      || submission.fundingEvidence?.classification !== decision.classification) {
+    blockers.push('funding_classification_required');
+  }
   const applicantEmail = asString(submission.fields.email).toLowerCase();
   const name = [asString(submission.fields.firstName), asString(submission.fields.lastName)]
     .filter(Boolean).join(' ');
@@ -38,7 +48,7 @@ export function planFundingApplicantHandoff(
   // The legacy applicant deal adapter can otherwise match a sole deal by email.
   // Require an explicit existing deal choice or a future request-key-safe adapter
   // before any create/update dispatch is activated.
-  if (!decision.existingHubSpotDealId) blockers.push('case_safe_deal_binding_required');
+  if (!decision.existingHubSpotDealId || !/^\d+$/.test(decision.existingHubSpotDealId)) blockers.push('case_safe_deal_binding_required');
   if (blockers.length) return { ready: false as const, blockers, applicant: null };
 
   const amount = normalizeRequestedAmount(
