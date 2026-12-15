@@ -1,5 +1,6 @@
 import { ParsedTallySubmission, asString } from '@/lib/tally-webhook';
 import { fundingRequestId, normalizeFundingContext, requestedAmountReportingBand } from '@/lib/funding-request-normalization';
+import { verifyFundingPartnerAttribution, type VerifiedFundingAttribution } from '@/lib/funding-partner-attribution';
 
 const NOTION_VERSION = '2022-06-28';
 const NOTION_API_BASE = 'https://api.notion.com/v1';
@@ -222,7 +223,7 @@ function safeUrl(value: unknown): string {
   return /^https?:\/\//i.test(candidate) ? candidate : '';
 }
 
-function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInput {
+function normalizeFundingLead(submission: ParsedTallySubmission, verifiedAttribution: VerifiedFundingAttribution): FundingLeadInput {
   const firstName = asString(submission.fields.firstName);
   const lastName = asString(submission.fields.lastName);
   const contactName = [firstName, lastName].filter(Boolean).join(' ').trim();
@@ -243,6 +244,7 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
     sessionId: asString(submission.hidden.session_id),
     partnerId: asString(submission.hidden.partner_id),
     referralCode: asString(submission.hidden.referral_code),
+    verifiedAttribution,
     utmSource: asString(submission.hidden.utm_source),
     utmMedium: asString(submission.hidden.utm_medium),
     utmCampaign: asString(submission.hidden.utm_campaign),
@@ -266,6 +268,10 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
       : '',
     referralCode ? `Referral code: ${referralCode}.` : '',
     referralPartner ? `Unverified referral partner hint: ${referralPartner}.` : '',
+    verifiedAttribution.status === 'verified_link'
+      ? `PCC active-link ownership verified; actual referral click not verified.`
+      : referralCode || submission.hidden.partner_id
+        ? 'Partner attribution remains unverified pending PCC studio-link evidence.' : '',
     'Funding purpose/classification and affirmative contact consent not established; manual review required.'
   ].filter(Boolean).join(' ');
 
@@ -287,7 +293,8 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
       : undefined,
     businessBankAccount: submission.kind === 'funding_intake' ? bank.businessBankAccount : undefined,
     accountType: submission.kind === 'funding_intake' ? bank.accountType : undefined,
-    partnerId: asString(submission.hidden.partner_id),
+    // Only a PCC-verified active studio link may populate the canonical partner ID.
+    partnerId: verifiedAttribution.status === 'verified_link' ? verifiedAttribution.partnerId || '' : '',
     referralCode,
     referralPartner,
     campaignId: asString(submission.hidden.campaign || submission.hidden.utm_campaign),
@@ -305,7 +312,7 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
 
 function intakeChannel(input: FundingLeadInput): string {
   if (input.partnerId) return 'Partner';
-  if (input.referralCode || input.referralPartner) return 'Referral';
+  if (input.referralCode || input.referralPartner || input.requestContext.attribution.partner_id) return 'Referral';
   return 'Website';
 }
 
@@ -511,7 +518,8 @@ function isReplay(existing: any, input: FundingLeadInput) {
 
 export async function upsertFundingLead(submission: ParsedTallySubmission): Promise<FundingLeadResult> {
   try {
-    const input = normalizeFundingLead(submission);
+    const verifiedAttribution = await verifyFundingPartnerAttribution(submission.hidden);
+    const input = normalizeFundingLead(submission, verifiedAttribution);
     const { databaseId } = config();
     const existing = await canonicalFundingLead(input.externalLeadId);
 
