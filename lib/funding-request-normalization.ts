@@ -40,6 +40,28 @@ export function normalizeRequestedAmount(input: unknown): RequestedAmount {
   return { type: 'unknown', original };
 }
 
+/**
+ * Notion's existing Requested Amount Range select is a coarse reporting band,
+ * not the applicant's selected range. Use the ceiling for bounded intervals;
+ * open-ended minimums are only bucketable when they fit the highest band.
+ * Original bounds remain untouched in the versioned audit envelope.
+ */
+export function requestedAmountReportingBand(amount: RequestedAmount): string {
+  const band = (value: number): string => {
+    if (value < 10_000) return 'Under $10K';
+    if (value <= 25_000) return '$10K–$25K';
+    if (value <= 50_000) return '$25K–$50K';
+    if (value <= 100_000) return '$50K–$100K';
+    if (value <= 250_000) return '$100K–$250K';
+    if (value <= 500_000) return '$250K–$500K';
+    return '$500K+';
+  };
+  if (amount.type === 'exact' && amount.exact !== undefined) return band(amount.exact);
+  if (amount.type === 'range' && amount.max !== undefined) return band(amount.max);
+  if (amount.type === 'minimum' && amount.min !== undefined && amount.min > 500_000) return '$500K+';
+  return 'Unknown';
+}
+
 export function fundingRequestId(formId: string, submissionId: string): string {
   if (!formId.trim() || !submissionId.trim()) throw new Error('Missing canonical funding submission identity');
   return `tally:${formId.trim()}:${submissionId.trim()}`;
