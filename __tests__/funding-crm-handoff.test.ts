@@ -6,7 +6,7 @@ const q=FUNDING_QUESTIONS.w4R2Ad;
 const capturedAt='2026-12-15T11:00:00.000Z';
 const field=(ids:readonly string[],i:number)=>({type:'MULTIPLE_CHOICE',questionId:ids[0],value:[ids[i]]});
 const make=(contact=1)=>({...parseTallySubmission({data:{formId:'w4R2Ad',submissionId:'sample',createdAt:capturedAt,fields:[field(q.classification,1),field(q.contact,contact),field(q.privacy,1)]}}),fields:{firstName:'Sample',lastName:'Applicant',email:'sample@example.com',requestedAmountRangeRaw:'$100,000 - $149,999',dob:'excluded',residentialAddress:'excluded'}});
-const attribution={status:'unverified' as const};
+const attribution={status:'unverified' as const,clickVerified:false as const};
 const decision:FundingHandoffDecision={operatorApproved:true,consent:{contact:true,privacy:true,version:FUNDING_NOTICE_VERSION,capturedAt},classification:'business',existingHubSpotDealId:'123'};
 describe('canonical funding handoff planning',()=>{
  it('plans only a matching approved request and never includes sensitive raw fields',()=>{
