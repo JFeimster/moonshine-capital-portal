@@ -33,22 +33,23 @@ Validation boundary: Production is READY; the repaired dropdown and tracking pro
 - [x] Implement consent-bound planning (Portal #159), single reserved create and canonical Notion loader (PCC [#133](https://github.com/JFeimster/partner-command-center/pull/133)).
 - [x] Implement evidence-bound operator approval and exact existing-deal reconciliation in PCC /operator/funding (PCC [#134](https://github.com/JFeimster/partner-command-center/pull/134)); approval migration applied.
 - [x] Add mocked concurrency, replay, uncertain response, identity and approval evidence tests; merged PR CI passed.
-- [ ] Wire persisted approval loader to an authorized dispatch invocation and complete production operator interface validation. Source controls are merged; live runtime not independently verified.
+- [x] Wire persisted approval loader to the disabled operator dispatch invocation (PCC #135; merged).
+- [ ] Complete production operator interface validation; live runtime not independently verified.
 - [ ] Obtain explicit authorization for live CRM writes before enabling dispatch; verify outcomes without additional test submissions unless separately authorized.
 
 No new HubSpot properties, no automatic retry after uncertain CRM creation, no live dispatch, no new applicant records. Implementation foundation is merged; activation remains separate.
 
 ## Phase 6 — Widget UX (Medium)
 
-- [ ] Reduce excessive iframe whitespace and improve desktop/mobile sizing.
-- [ ] Preserve the allowlisted referral/UTM forwarding and full-screen fallback.
+- [x] Deploy compact responsive wrapper and guarded resize receiver (widget #2); actual Tally resize behavior unverified.
+- [x] Preserve allowlisted referral/UTM forwarding and full-screen fallback (widget #2).
 - [ ] Validate responsive layouts and form navigation without submitting an application.
-- [ ] Add regression coverage for attribution preservation after layout changes.
+- [x] Attribution and resize regression tests passed (widget #2).
 
 ## Phase 7 — Broker profiles and Affiliate Link Studio (Medium)
 
-- [ ] Confirm Funding for ANY Reason is discoverable in the existing PCC Affiliate Link Studio.
-- [ ] Surface the funding widget as a reusable tracked resource on broker profiles and portal tools where appropriate.
+- [x] Confirm current PCC catalog destination is active, owner-approved, public and distribution enabled.
+- [x] Add shared widget to existing portal registry and broker pages; use partner-specific links only with exact PCC ownership and destination verification. CI/runtime validation pending.
 - [ ] Preserve partner ownership, approval gates and existing redirect contracts; avoid duplicate registries.
 - [ ] Validate eligible versus ineligible partner access and link generation.
 

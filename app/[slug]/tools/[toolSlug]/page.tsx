@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { fundingWidgetLinkForBroker } from '@/lib/funding-widget-distribution';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getBrokerBySlug } from '@/lib/brokers';
@@ -32,6 +33,7 @@ export default async function PartnerToolDetailPage({ params }: { params: { slug
   const tool = await getPartnerTool(params.toolSlug);
   if (!tool) notFound();
 
+  const widgetLink = tool.slug === 'funding-any-reason' ? await fundingWidgetLinkForBroker(broker) : null;
   const applyUrl = buildPartnerLeadFormUrl(broker, { source: `partner_tool_${tool.slug}` });
   const breadcrumb = createBreadcrumbSchema(broker.slug, broker.displayName || broker.fullName, [{ label: 'Tools', path: 'tools' }, { label: tool.title, path: `tools/${tool.slug}` }]);
 
@@ -52,7 +54,7 @@ export default async function PartnerToolDetailPage({ params }: { params: { slug
 
         <div className="mt-8 flex flex-wrap gap-3">
           <a href={applyUrl} className="btn-brutal-primary">Apply for Funding</a>
-          {getRegistryTrackedHref(tool) !== '#' ? <a href={getRegistryTrackedHref(tool)} className="btn-brutal">{tool.ctaLabel}</a> : <Link href={`/${broker.slug}/tools`} className="btn-brutal">Back to Tools</Link>}
+          {getRegistryTrackedHref(tool) !== '#' ? <a href={widgetLink?.href || getRegistryTrackedHref(tool)} className="btn-brutal">{tool.ctaLabel}</a> : <Link href={`/${broker.slug}/tools`} className="btn-brutal">Back to Tools</Link>}
         </div>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">

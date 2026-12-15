@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FundingWidgetCard } from '@/components/FundingWidgetCard';
 import { ToolGrid } from '@/components/portal/ToolGrid';
 import {
   getFeaturedRegistryItems,
@@ -49,6 +50,7 @@ export default async function PortalProfilePage() {
           </p>
         </section>
 
+        <FundingWidgetCard operator />
         <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
           <article className="border-4 border-neo-black bg-neo-white p-6 shadow-[8px_8px_0_0_rgba(0,0,0,1)]">
             <h2 className="text-3xl font-black uppercase tracking-tight">Public profile preview</h2>

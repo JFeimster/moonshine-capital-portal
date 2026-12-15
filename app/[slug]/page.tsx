@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FundingWidgetCard } from '@/components/FundingWidgetCard';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getBrokerBySlug } from '@/lib/brokers';
@@ -45,9 +46,9 @@ export default async function PublicFundingPage({ params }: { params: { slug: st
     .filter(page => industries.some(item => page.title.toLowerCase().includes(item.toLowerCase()) || item.toLowerCase().includes(page.title.toLowerCase())));
   const assignedTools = await getToolsForBroker(broker.slug);
   const sharedTools = assignedTools.length ? [] : (await getAllRegistryItems())
-    .filter(tool => tool.kind === 'tool' && tool.status === 'active' && tool.accessLevel === 'public' && getRegistryDestination(tool) !== '#')
+    .filter(tool => tool.slug !== 'funding-any-reason' && tool.kind === 'tool' && tool.status === 'active' && tool.accessLevel === 'public' && getRegistryDestination(tool) !== '#')
     .slice(0, 3);
-  const tools = (assignedTools.length ? assignedTools : sharedTools).slice(0, 4);
+  const tools = (assignedTools.length ? assignedTools : sharedTools).filter(tool => tool.slug !== 'funding-any-reason').slice(0, 4);
   const context = { source: 'partner_profile' };
   const websiteFallback = broker.websiteUrl ? buildTrackedOutUrl(broker, 'website', context) : null;
   const websiteHref = websiteFallback ? buildBrokerCtaHref(broker, 'website', 'partner_profile', websiteFallback) : null;
@@ -92,6 +93,7 @@ export default async function PublicFundingPage({ params }: { params: { slug: st
         </div>
       </section>
 
+      <section className="section-shell pb-8"><FundingWidgetCard broker={broker} /></section>
       {tools.length > 0 && <section className="section-shell pb-12"><BrokerUtilitySection brokerName={name} tools={tools} isFallback={assignedTools.length === 0} /></section>}
 
       {(funding.length > 0 || matchedIndustries.length > 0) && <section className="border-y-4 border-neo-black bg-neo-cream"><div className="section-shell py-10">

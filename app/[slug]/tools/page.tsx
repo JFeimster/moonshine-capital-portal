@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FundingWidgetCard } from '@/components/FundingWidgetCard';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getBrokerBySlug } from '@/lib/brokers';
@@ -26,9 +27,9 @@ export default async function PartnerToolsPage({ params }: { params: { slug: str
 
   const assignedTools = await getToolsForBroker(broker.slug);
   const sharedTools = assignedTools.length ? [] : (await getAllRegistryItems())
-    .filter((tool) => tool.kind === 'tool' && tool.status === 'active' && tool.accessLevel === 'public' && getRegistryDestination(tool) !== '#')
+    .filter((tool) => tool.slug !== 'funding-any-reason' && tool.kind === 'tool' && tool.status === 'active' && tool.accessLevel === 'public' && getRegistryDestination(tool) !== '#')
     .slice(0, 4);
-  const tools = assignedTools.length ? assignedTools : sharedTools;
+  const tools = (assignedTools.length ? assignedTools : sharedTools).filter(tool => tool.slug !== 'funding-any-reason');
   const breadcrumb = createBreadcrumbSchema(broker.slug, broker.displayName || broker.fullName, [{ label: 'Tools', path: 'tools' }]);
 
   return (
@@ -47,6 +48,7 @@ export default async function PartnerToolsPage({ params }: { params: { slug: str
           <PartnerCTACluster broker={broker} primaryLabel="Apply for Funding" secondaryLabel={`Book with ${broker.displayName || broker.fullName}`} />
         </div>
 
+        <div className="mb-8"><FundingWidgetCard broker={broker} /></div>
         {tools.length > 0 ? <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {tools.map((tool) => (
             <Link key={tool.slug} href={`/${broker.slug}/tools/${tool.slug}`} className="group border-4 border-neo-black bg-neo-cream p-6 shadow-brutal transition-transform hover:-translate-y-1">

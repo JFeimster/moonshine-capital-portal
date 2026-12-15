@@ -19,7 +19,8 @@ export function fundingStudioSlug(hidden: Record<string, string>): string | unde
 /** The PCC call is server-only. Public Tally submissions cannot supply a URL or bearer token. */
 export async function verifyFundingPartnerAttribution(
   hidden: ParsedTallySubmission['hidden'],
-  fetcher: typeof fetch = fetch
+  fetcher: typeof fetch = fetch,
+  expectedDestinationId?: string
 ): Promise<VerifiedFundingAttribution> {
   const slug = fundingStudioSlug(hidden);
   if (!slug) return { status: 'unverified', clickVerified: false };
@@ -50,7 +51,7 @@ export async function verifyFundingPartnerAttribution(
       trackingSlug: slug, clickVerified: false
     };
     const result = await response.json() as Record<string, unknown>;
-    if (result.verified !== true || result.link_slug !== slug
+    if ((expectedDestinationId && result.destination_id !== expectedDestinationId) || result.verified !== true || result.link_slug !== slug
       || typeof result.partner_id !== 'string' || !result.partner_id
       || typeof result.tracking_link_id !== 'string' || !result.tracking_link_id
       || result.click_verified !== false) return { status: 'rejected', trackingSlug: slug, clickVerified: false };
