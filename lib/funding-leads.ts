@@ -262,7 +262,7 @@ function normalizeFundingLead(submission: ParsedTallySubmission, verifiedAttribu
 
   const notes = [
     submission.kind === 'funding_intake' ? 'Canonical Step 1 funding intake.' : 'Canonical Step 2/full funding application.',
-    originalRequestedRange ? `Applicant-selected funding range: ${originalRequestedRange}. Reporting bucket is based on its upper bound, not an exact requested amount.` : '',
+    originalRequestedRange ? `Applicant-selected funding range: ${originalRequestedRange}. Reporting bucket is a coarse classification, not an exact requested amount.` : '',
     submission.kind === 'funding_application'
       ? 'DOB and residential address fields are intentionally excluded from the Funding Leads projection.'
       : '',
@@ -380,6 +380,7 @@ function buildProperties(input: FundingLeadInput, existing?: any) {
     'Submission Method': isExisting ? undefined : select('Form'),
     'Sync Status': select('Synced'),
     'Partner ID': text(input.partnerId),
+    'Tracking Link ID': text(input.requestContext.attribution.tracking_link_id || undefined),
     'Campaign ID': text(input.campaignId),
     'Source URL': url(input.sourceUrl),
     'UTM Source': text(input.utmSource),
