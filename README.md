@@ -90,10 +90,37 @@ dWvEqN — Step 1 funding intake
 
 w4R2Ad — Step 2/full application when needed
 → /api/webhooks/tally
-→ enrich the same Funding Lead when session_id is preserved
+→ persist its own canonical Funding Lead
+→ flag a potential related Step 1 receipt for manual review when session_id and email match
 ```
 
-Funding Leads use `External Lead ID` for idempotent upsert. The raw Tally payload is not copied wholesale into Notion. Sensitive DOB/residential-address fields from the legacy-shaped full application are intentionally excluded from the Funding Leads projection.
+Funding Leads use `External Lead ID = tally:<formId>:<submissionId>` for idempotent upsert. Distinct submissions never merge solely by email or a public session ID. Legacy session-keyed records are recognized only with matching receipt identity. The raw Tally payload is not copied wholesale into Notion. Sensitive DOB/residential-address fields from the legacy-shaped full application are intentionally excluded from the Funding Leads projection.
+
+### Funding for ANY Reason — live integration
+
+```text
+PCC Affiliate Link Studio
+→ Distilled Go (resolved studio slug forwarded as referral_code)
+→ Funding for ANY Reason widget (allowlisted referral / UTM parameters)
+→ Tally w4R2Ad
+→ signed canonical webhook
+→ PCC read-only link ownership verification
+→ Notion Funding Leads
+→ manual review
+→ future consent-gated HubSpot dispatch (disabled)
+```
+
+- [Funding widget](https://funding-any-reason.vercel.app/) · [Partner Command Center](https://partner-command-center-rho.vercel.app/) · [Distilled Go](https://distilled-go.vercel.app/)
+- [Widget repo](https://github.com/JFeimster/Funding-Any-Reason) · [PCC repo](https://github.com/JFeimster/partner-command-center) · [Redirect repo](https://github.com/JFeimster/distilled-go)
+- PCC is authoritative for active partner/link ownership and approved destination policy. Public referral claims are not trusted identities or proof of a visitor click.
+- Notion stores verified Partner ID and Tracking Link ID, an amount reporting band, and a versioned audit envelope with original amount bounds. The numeric Requested Amount is reserved for exact amounts.
+- Automatic HubSpot dispatch remains disabled until affirmative versioned consent, funding classification, operator approval and request-safe deal binding are established.
+
+### Production baseline — December 15, 2026
+
+Phases 1–3 are deployed. Portal PRs [#154](https://github.com/JFeimster/moonshine-capital-portal/pull/154), [#155](https://github.com/JFeimster/moonshine-capital-portal/pull/155), [#156](https://github.com/JFeimster/moonshine-capital-portal/pull/156) and [#157](https://github.com/JFeimster/moonshine-capital-portal/pull/157) delivered normalization, attribution and production schema/parser corrections. The existing `w4R2Ad` webhook is active. Production submission `2jQW06p` established authenticated PCC attribution and Notion persistence; its amount and tracking properties were subsequently reconciled administratively. PR #157 is deployed and its representative dropdown-to-persistence regression tests passed. No additional controlled production submission or live replay test was performed after the fix. Do not treat that limitation as completed runtime validation.
+
+See [TASKS.md](./TASKS.md) for the remaining implementation checklist.
 
 ---
 
@@ -128,6 +155,9 @@ Funding Leads use `External Lead ID` for idempotent upsert. The raw Tally payloa
 - `lib/brokers.ts` — public broker/partner abstraction and source merge
 - `lib/notion.ts` — durable partner Notion persistence adapter
 - `lib/funding-leads.ts` — Funding Leads normalization/upsert adapter
+- `lib/funding-request-normalization.ts` — canonical request identity, amount ranges, consent and attribution context
+- `lib/funding-partner-attribution.ts` — server-side PCC link verification
+- `lib/funding-crm-handoff.ts` — consent- and approval-gated CRM handoff planning; no live writes
 - `lib/tally-webhook.ts` — raw Tally verification, form mappings, and normalization
 - `lib/intake/funding-agent.ts` — shared Funding Agent Join/Profile lifecycle services
 - `lib/field-mapping.ts` — canonical partner application-domain model
@@ -184,11 +214,32 @@ TALLY_WEBHOOK_SECRET=your_trusted_intake_secret
 
 `TALLY_SIGNING_SECRET` is preferred for raw Tally HMAC verification. `TALLY_WEBHOOK_SECRET` remains the trusted normalized-route secret and is accepted as a migration fallback by the raw receiver.
 
+### PCC attribution verification
+
+```env
+PCC_ATTRIBUTION_VERIFY_URL=https://partner-command-center-rho.vercel.app/api/funding/attribution
+PCC_ATTRIBUTION_READ_TOKEN=your_shared_server_side_secret
+```
+
+The same read token is configured server-side in PCC and the portal. The URL is required only in the portal. Unavailable or rejected verification leaves attribution unverified rather than promoting a public claim to canonical identity.
+
 Credentials are runtime secrets and must never be committed.
 
 ---
 
-## ✅ Current Priorities
+## Next Development Priorities
+
+Track acceptance criteria and completion in [TASKS.md](./TASKS.md).
+
+| Phase | Scope | Priority |
+| --- | --- | --- |
+| 4 | Consent collection and funding classification | High |
+| 5 | Request-safe HubSpot applicant synchronization | High |
+| 6 | Widget UX and responsive iframe optimization | Medium |
+| 7 | Broker profile and Affiliate Link Studio integration | Medium |
+| 8 | Attribution reporting and conversion analytics | Medium |
+
+## ✅ Architecture Guardrails
 
 1. Keep Notion as canonical operational state
 2. Preserve immutable partner identity and explicit publication controls
