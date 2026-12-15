@@ -1,5 +1,5 @@
 import { ParsedTallySubmission, asString } from '@/lib/tally-webhook';
-import { fundingRequestId, normalizeFundingContext } from '@/lib/funding-request-normalization';
+import { fundingRequestId, normalizeFundingContext, requestedAmountReportingBand } from '@/lib/funding-request-normalization';
 
 const NOTION_VERSION = '2022-06-28';
 const NOTION_API_BASE = 'https://api.notion.com/v1';
@@ -50,6 +50,7 @@ type FundingLeadInput = {
   utmTerm: string;
   originalRequestedRange: string;
   requestContext: ReturnType<typeof normalizeFundingContext>;
+  continuity?: FundingContinuity;
   notes: string;
 };
 
@@ -60,6 +61,14 @@ type FundingAuditEnvelope = {
   webhook_event_id?: string;
   stage?: FundingStage;
   external_lead_id?: string;
+  funding_context?: ReturnType<typeof normalizeFundingContext>;
+  continuity?: FundingContinuity;
+};
+
+export type FundingContinuity = {
+  status: 'none' | 'candidate_unverified' | 'ambiguous';
+  method: 'same_session_email_opposite_stage';
+  candidate_request_id?: string;
 };
 
 function config() {
@@ -241,7 +250,7 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
   });
   const requestedAmount = requestContext.request_amount.type === 'exact'
     ? requestContext.request_amount.exact : undefined;
-  const requestedRange = requestedAmount === undefined ? undefined : requestedAmountBand(requestedAmount);
+  const requestedRange = requestedAmountReportingBand(requestContext.request_amount);
   const averageMonthlyRevenue = parseMoneyValue(submission.fields.averageMonthlyRevenue);
   const bank = bankAccountClassification(submission.fields.bankAccountOwnership);
   const originalRequestedRange = requestContext.request_amount.type !== 'exact'
@@ -251,7 +260,7 @@ function normalizeFundingLead(submission: ParsedTallySubmission): FundingLeadInp
 
   const notes = [
     submission.kind === 'funding_intake' ? 'Canonical Step 1 funding intake.' : 'Canonical Step 2/full funding application.',
-    originalRequestedRange ? `Applicant-selected funding range: ${originalRequestedRange}.` : '',
+    originalRequestedRange ? `Applicant-selected funding range: ${originalRequestedRange}. Reporting bucket is based on its upper bound, not an exact requested amount.` : '',
     submission.kind === 'funding_application'
       ? 'DOB and residential address fields are intentionally excluded from the Funding Leads projection.'
       : '',
@@ -314,6 +323,7 @@ function safeAuditEnvelope(input: FundingLeadInput) {
     webhook_event_id: input.eventId,
     stage: input.stage,
     external_lead_id: input.externalLeadId,
+    continuity: input.continuity,
     funding_context: input.requestContext
   });
 }
@@ -371,7 +381,10 @@ function buildProperties(input: FundingLeadInput, existing?: any) {
     'UTM Content': text(input.utmContent),
     'UTM Term': text(input.utmTerm),
     'Next Action': isExisting ? undefined : text(nextAction(input)),
-    Notes: text(input.notes),
+    Notes: text([input.notes, input.continuity?.status === 'candidate_unverified'
+      ? `Potential related intake request (unverified; review before linking): ${input.continuity.candidate_request_id}.`
+      : input.continuity?.status === 'ambiguous'
+        ? 'Several possible related intake requests; manual reconciliation required.' : ''].filter(Boolean).join(' ')),
     'API Payload': text(safeAuditEnvelope(input))
   });
 }
@@ -389,6 +402,60 @@ async function queryByExternalLeadId(externalLeadId: string): Promise<NotionFund
     })
   });
   return body.results || [];
+}
+
+/**
+ * Correlate the two known Tally funding stages for human review only.
+ * Public session IDs cannot prove a shared request. Never merge or edit a
+ * counterpart and never infer an applicant's intent from a match.
+ */
+export function fundingContinuityCandidates(
+  pages: NotionFundingLeadPage[],
+  input: Pick<FundingLeadInput, 'formId' | 'submissionId' | 'email'>,
+  sessionId: string
+): FundingContinuity {
+  const empty: FundingContinuity = { status: 'none', method: 'same_session_email_opposite_stage' };
+  const expectedForm = input.formId === 'dWvEqN' ? 'w4R2Ad'
+    : input.formId === 'w4R2Ad' ? 'dWvEqN' : '';
+  if (!expectedForm || !sessionId) return empty;
+
+  const matches = pages.filter((page) => {
+    const audit = readAuditEnvelope(page);
+    return audit.form_id === expectedForm
+      && Boolean(audit.submission_id)
+      && propText(page.properties?.Email).toLowerCase() === input.email
+      && audit.funding_context?.attribution.session_id === sessionId;
+  });
+  if (!matches.length) return empty;
+  if (matches.length !== 1) return { status: 'ambiguous', method: empty.method };
+  return {
+    status: 'candidate_unverified',
+    method: empty.method,
+    candidate_request_id: fundingRequestId(expectedForm, matches[0] && readAuditEnvelope(matches[0]).submission_id!)
+  };
+}
+
+async function lookupFundingContinuity(input: FundingLeadInput, sessionId: string): Promise<FundingContinuity> {
+  const empty: FundingContinuity = { status: 'none', method: 'same_session_email_opposite_stage' };
+  // A session ID is a publicly supplied hint, not a credential.
+  if (!sessionId || sessionId.length > 128) return empty;
+  const { databaseId } = config();
+  const body = await notionRequest(`/databases/${databaseId}/query`, {
+    method: 'POST',
+    body: JSON.stringify({
+      page_size: 100,
+      filter: {
+        and: [
+          { property: 'Email', email: { equals: input.email } },
+          { property: 'API Payload', rich_text: { contains: sessionId } }
+        ]
+      }
+    })
+  });
+  const pages = Array.isArray(body.results) ? body.results as NotionFundingLeadPage[] : [];
+  // A truncated result set is not safe to interpret as a unique match.
+  if (body.has_more) return { status: 'ambiguous', method: empty.method };
+  return fundingContinuityCandidates(pages, input, sessionId);
 }
 
 async function reconcileDuplicateFundingLeads(matches: NotionFundingLeadPage[]): Promise<NotionFundingLeadPage | null> {
@@ -489,6 +556,8 @@ export async function upsertFundingLead(submission: ParsedTallySubmission): Prom
       };
     }
 
+    input.continuity = await lookupFundingContinuity(input, asString(submission.hidden.session_id));
+
     if (existing) {
       const audit = readAuditEnvelope(existing);
       if (shouldIgnoreFundingStage(audit.stage, input.stage)) {
@@ -524,9 +593,8 @@ export async function upsertFundingLead(submission: ParsedTallySubmission): Prom
 
     // Notion has no uniqueness constraint for rich-text External Lead ID. Re-query
     // after creation so concurrent deliveries are deterministically reconciled.
-    // If another request won the canonical page, this request must still merge its
-    // payload into that winner before returning success. This is especially
-    // important when Step 1 and richer Step 2 submissions race on the same session.
+    // If another delivery of the SAME submission won the canonical page,
+    // reconcile it without ever merging distinct session-sharing requests.
     const canonical = await canonicalFundingLead(input.externalLeadId) || created;
     if (canonical.id !== created.id) {
       assertIdentityCompatible(canonical, input);
