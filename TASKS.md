@@ -1,0 +1,60 @@
+# Development Tasks — Funding for ANY Reason
+
+Baseline: December 15, 2026. This is the prioritized implementation checklist for the canonical funding intake integration; update checkboxes as acceptance criteria are met. See [README](./README.md) and [webhook contract](./docs/WEBHOOKS.md).
+
+## Delivered — Phases 1–3
+
+- [x] Canonical Tally intake with separate submission identities and legacy replay compatibility (PR #154).
+- [x] PCC-verified link ownership and consent-gated CRM handoff contract (Portal PR #155; PCC PR #130).
+- [x] Funding widget referral forwarding (Funding-Any-Reason PR #1) and Distilled Go redirect forwarding (PR #6).
+- [x] Approve existing widget destination in PCC; configure shared server-side verification credentials.
+- [x] Enable existing Tally webhook and verify authenticated partner attribution and Notion persistence with submission `2jQW06p`.
+- [x] Correct Notion reporting schema and verified tracking ID mapping (PR #156).
+- [x] Fix single-selection Tally dropdown normalization and deploy (PR #157).
+- [x] Reconcile the existing test record without creating a duplicate application.
+
+Validation boundary: Production is READY; the repaired dropdown and tracking projection passed automated tests. The original record was administratively reconciled, not replayed. No additional controlled production submission is requested; live replay protection has not been independently tested. Automatic HubSpot writes remain disabled.
+
+## Phase 4 — Consent and funding classification (High)
+
+- [ ] Inspect existing funding forms, consent requirements and canonical schema; define explicit versioned contact/privacy consent and funding classification.
+- [ ] Implement applicant-facing consent and classification inputs in existing intake surfaces; preserve manual review for missing evidence.
+- [ ] Map affirmative consent, version, timestamp and reviewed classification into the canonical record without inferring consent.
+- [ ] Add regression tests for affirmative, absent, declined and malformed inputs.
+- [ ] Validate schema compatibility and document the rollout boundary before enabling CRM dispatch.
+
+## Phase 5 — Request-safe HubSpot synchronization (High)
+
+- [ ] Inspect and reuse PCC's existing applicant contact/deal adapter and HubSpot pipeline.
+- [ ] Establish request-key-safe deal binding; never merge independent funding requests by email alone.
+- [ ] Implement a consent-, classification- and operator-approval-gated dispatch using the existing canonical record.
+- [ ] Test idempotency, retries, identity conflicts and redacted payloads with mocked integrations.
+- [ ] Obtain explicit authorization for live CRM writes before enabling dispatch; verify outcomes without additional test submissions unless separately authorized.
+
+## Phase 6 — Widget UX (Medium)
+
+- [ ] Reduce excessive iframe whitespace and improve desktop/mobile sizing.
+- [ ] Preserve the allowlisted referral/UTM forwarding and full-screen fallback.
+- [ ] Validate responsive layouts and form navigation without submitting an application.
+- [ ] Add regression coverage for attribution preservation after layout changes.
+
+## Phase 7 — Broker profiles and Affiliate Link Studio (Medium)
+
+- [ ] Confirm Funding for ANY Reason is discoverable in the existing PCC Affiliate Link Studio.
+- [ ] Surface the funding widget as a reusable tracked resource on broker profiles and portal tools where appropriate.
+- [ ] Preserve partner ownership, approval gates and existing redirect contracts; avoid duplicate registries.
+- [ ] Validate eligible versus ineligible partner access and link generation.
+
+## Phase 8 — Attribution reporting (Medium)
+
+- [ ] Define redirect requests, verified link ownership, submitted funding requests and funded outcomes as distinct metrics.
+- [ ] Reuse existing PCC link identifiers and canonical Notion request IDs for reporting.
+- [ ] Implement partner/campaign reporting with verified attribution and explicit unverified categories.
+- [ ] Validate aggregation, deduplication and access controls; do not represent verified ownership as proof of an individual click.
+
+## Working rules
+
+- Keep Notion canonical for operational funding records and PCC authoritative for studio link ownership.
+- Use focused implementation batches; do not create a competing CRM pipeline or duplicate webhook.
+- Keep credentials server-side. No live CRM writes, lender submissions or additional controlled applications without explicit authorization.
+- A checkbox is complete only when its acceptance criteria are evidenced; deployment readiness is not a substitute for runtime validation.
