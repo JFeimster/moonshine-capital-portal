@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fundingContinuityCandidates, upsertFundingLead } from '../lib/funding-leads';
-import type { ParsedTallySubmission } from '../lib/tally-webhook';
+import { parseTallySubmission, type ParsedTallySubmission } from '../lib/tally-webhook';
 
 const envelope = (formId: string, submissionId: string, sessionId: string) => ({
   source: 'tally',
@@ -142,5 +142,43 @@ describe('production Notion tracking attribution projection', () => {
     expect(audit.funding_context.attribution.referral_code).toBe(slug);
     expect(audit.funding_context.attribution.tracking_link_id).toBe(verified ? 'link-1' : null);
     expect(audit.funding_context.attribution.click_verified).toBe(false);
+  });
+});
+
+describe('raw Tally funding dropdown to Notion projection', () => {
+  it.each([
+    [['cf7737fa-5107-40f7-8c97-46649a729fa9'], '$100K–$250K', 'range'],
+    [['$100,000 - $149,999'], '$100K–$250K', 'range'],
+    [['d354010c-6808-47d2-aa6a-7e9edcaeecda'], '$500K+', 'minimum'],
+    [['cf7737fa-5107-40f7-8c97-46649a729fa9', 'd354010c-6808-47d2-aa6a-7e9edcaeecda'], 'Unknown', 'unknown'],
+    [[], 'Unknown', 'unknown'],
+    [['unrecognized-option'], 'Unknown', 'unknown']
+  ])('normalizes dropdown answer %j without inventing exact amounts', async (answer, band, kind) => {
+    vi.stubEnv('NOTION_API_KEY', 'test-only');
+    vi.stubEnv('NOTION_FUNDING_LEADS_DB_ID', 'test-db');
+    const writes: Array<Record<string, any>> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      if (String(url).endsWith('/query')) return { ok: true, json: async () => ({ results: [] }) };
+      writes.push(JSON.parse(String(init.body)).properties);
+      return { ok: true, json: async () => ({ id: 'new-page' }) };
+    }));
+    const parsed = parseTallySubmission({
+      eventId: 'dropdown-event', eventType: 'FORM_RESPONSE',
+      data: { formId: 'w4R2Ad', submissionId: 'dropdown-submission', fields: [
+        { key: 'question_7KWR8a', label: 'Desired amount of funding?', type: 'DROPDOWN', value: answer },
+        { label: 'What is your first name?', value: 'Integration' },
+        { label: 'What is your last name?', value: 'Test' },
+        { label: 'Primary email', value: 'test@example.com' }
+      ] }
+    });
+    expect((await upsertFundingLead(parsed)).success).toBe(true);
+    expect(writes).toHaveLength(1);
+    const properties = writes[0];
+    expect(properties['Requested Amount']).toBeUndefined();
+    expect(properties['Requested Amount Range'].select.name).toBe(band);
+    const amount = JSON.parse(properties['API Payload'].rich_text[0].text.content).funding_context.request_amount;
+    expect(amount.type).toBe(kind);
+    if (kind === 'range') expect(amount).toMatchObject({ min: 100000, max: 149999, original: '$100,000 - $149,999' });
+    if (kind === 'minimum') expect(amount).toMatchObject({ min: 5000000, original: '$5M+' });
   });
 });

@@ -343,7 +343,12 @@ export function parseTallySubmission(payload: TallyWebhookPayload): ParsedTallyS
   const rawFields = Array.isArray(payload.data?.fields) ? payload.data?.fields || [] : [];
   const fields: Record<string, unknown> = {};
   for (const [name, definition] of Object.entries(mapping.fields)) {
-    fields[name] = fieldValue(findField(rawFields, definition), definition.choices);
+    const value = fieldValue(findField(rawFields, definition), definition.choices);
+    // Tally dropdown answers may be arrays even when exactly one option is allowed.
+    // Do not flatten other multi-select questions or infer a range from multiple answers.
+    fields[name] = name === 'requestedAmountRangeRaw' && Array.isArray(value)
+      ? (value.length === 1 ? value[0] : undefined)
+      : value;
   }
 
   const hidden: Record<string, string> = {};
