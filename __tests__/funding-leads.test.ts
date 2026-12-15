@@ -61,7 +61,7 @@ describe('funding lead normalization helpers', () => {
     });
   });
 
-  it('uses session_id to reconcile Step 1 and Step 2 to the same external lead', () => {
+  it('uses submission identity for distinct requests even when session_id matches', () => {
     const first = submission({
       formId: 'dWvEqN',
       kind: 'funding_intake',
@@ -75,8 +75,9 @@ describe('funding lead normalization helpers', () => {
       hidden: { session_id: 'session-abc' }
     });
 
-    expect(externalLeadIdForSubmission(first)).toBe('tally-session:session-abc');
-    expect(externalLeadIdForSubmission(second)).toBe('tally-session:session-abc');
+    expect(externalLeadIdForSubmission(first)).toBe('tally:dWvEqN:sub_step_1');
+    expect(externalLeadIdForSubmission(second)).toBe('tally:w4R2Ad:sub_step_2');
+    expect(externalLeadIdForSubmission(first)).not.toBe(externalLeadIdForSubmission(second));
   });
 
   it('falls back to a form/submission idempotency key when no session exists', () => {
