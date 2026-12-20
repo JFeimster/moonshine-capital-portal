@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sendPartnerApplication } from '@/lib/partner-crm-ingest';
 import { upsertFundingLead } from '@/lib/funding-leads';
+import { sendFundingReceipt } from '@/lib/funding-receipt';
 import { processFundingAgentJoin, processFundingAgentProfile } from '@/lib/intake/funding-agent';
 import {
   TallyWebhookPayload,
@@ -165,6 +166,24 @@ export async function POST(request: Request) {
             : 'Funding lead persistence failed',
         retryable: result.retryable || false
       }, { status: result.status });
+    }
+
+    const receipt = await sendFundingReceipt(submission, result);
+    if (receipt.status === 'retryable' || receipt.status === 'blocked') {
+      console.warn('Funding receipt delivery not accepted', {
+        formId: submission.formId,
+        submissionId: submission.submissionId,
+        reason: receipt.reason,
+      });
+    }
+    // The intake is already saved. Retry only the receipt on a transient error;
+    // the next signed delivery reuses the same lead and idempotency key.
+    if (receipt.status === 'retryable') {
+      return NextResponse.json({
+        success: false,
+        error: 'Funding lead saved; receipt delivery pending retry',
+        retryable: true,
+      }, { status: 503 });
     }
 
     return NextResponse.json({
