@@ -16,8 +16,21 @@ export const FUNDING_QUESTIONS = {
   }
 } as const;
 
-function selected(fields: Field[], ids: readonly string[]): number {
-  const matching = fields.filter(f => [f.key,f.questionId,f.uuid].some(v => v === ids[0] || v === 'question_'+ids[0]));
+// Tally's delivered question keys are separate from the editor question UUIDs.
+const FUNDING_WEBHOOK_KEYS: Partial<Record<keyof typeof FUNDING_QUESTIONS, {
+  classification: string; contact: string; privacy: string;
+}>> = {
+  w4R2Ad: {
+    classification: 'question_Obl60A',
+    contact: 'question_VbjK8l',
+    privacy: 'question_PbD700',
+  },
+};
+
+function selected(fields: Field[], ids: readonly string[], webhookKey?: string): number {
+  const matching = fields.filter(f =>
+    (webhookKey !== undefined && f.key === webhookKey) ||
+    [f.key,f.questionId,f.uuid].some(v => v === ids[0] || v === 'question_'+ids[0]));
   if (!matching.length) return -1;
   if (matching.length !== 1 || matching[0].type !== 'MULTIPLE_CHOICE') return -2;
   const f = matching[0];
@@ -38,9 +51,10 @@ export type FundingEvidence = { classification: Classification; consent: Funding
 export function fundingEvidence(formId: string, fields: Field[], createdAt?: string): FundingEvidence | undefined {
   const q = FUNDING_QUESTIONS[formId as keyof typeof FUNDING_QUESTIONS];
   if (!q) return undefined;
-  const c = selected(fields,q.classification);
+  const keys = FUNDING_WEBHOOK_KEYS[formId as keyof typeof FUNDING_QUESTIONS];
+  const c = selected(fields,q.classification,keys?.classification);
   const classification = (['business','personal','real_estate','other','unknown'] as const)[c-1] || 'unknown';
-  const contact = answer(selected(fields,q.contact)), privacy = answer(selected(fields,q.privacy));
+  const contact = answer(selected(fields,q.contact,keys?.contact)), privacy = answer(selected(fields,q.privacy,keys?.privacy));
   const timestamp = createdAt && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(createdAt) && Number.isFinite(Date.parse(createdAt)) ? new Date(createdAt).toISOString() : null;
   const status = contact==='no'||privacy==='no'?'declined':contact==='missing'&&privacy==='missing'?'not_collected':contact==='yes'&&privacy==='yes'&&timestamp?'granted':'incomplete';
   return {classification,consent:{status,granted:status==='granted',version:status==='not_collected'?null:FUNDING_NOTICE_VERSION,recorded_at:status==='not_collected'?null:timestamp,contact,privacy}};
