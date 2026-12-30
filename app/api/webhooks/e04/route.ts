@@ -32,7 +32,7 @@ export async function POST(req:Request){
   if(!nr.ok)return reply(503,'consent_unavailable');
   const n=await nr.json(),p=n.properties||{};
   if(n.archived||text(p['External Lead ID'])!==b.request_id||String(p.Email?.email||'').toLowerCase()!==check.email||p['Consent Received']?.checkbox!==true||
-  !Number.isFinite(Date.parse(p['Consent Timestamp']?.date?.start||''))||/closed|withdrawn|funded|cancelled/i.test(p['Lead Status']?.status?.name||''))return reply(409,'review');
+  !Number.isFinite(Date.parse(p['Consent Timestamp']?.date?.start||''))||['withdrawn','cancelled','canceled'].includes(String(p['Lead Status']?.status?.name||'').trim().toLowerCase()))return reply(409,'review');
   // Only the independently portal-verified canonical request can be reserved. The durable ledger prevents repeats even if Resend's 24-hour window expires.
   const claim=await call('claim');
   if(claim.outcome!=='claimed')return reply(200,claim.outcome);
