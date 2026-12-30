@@ -1,3 +1,4 @@
+import { relayFundingEvent } from '@/lib/funding-event-relay';
 import { NextResponse } from 'next/server';
 import { sendPartnerApplication } from '@/lib/partner-crm-ingest';
 import { upsertFundingLead } from '@/lib/funding-leads';
@@ -168,6 +169,13 @@ export async function POST(request: Request) {
       }, { status: result.status });
     }
 
+    const relay = await relayFundingEvent({formId:submission.formId,
+      submissionId:submission.submissionId,email:asString(submission.fields.email) || ''});
+    if (relay !== 'accepted' && relay !== 'disabled') {
+      console.warn('Funding event requires reconciliation', {
+        formId:submission.formId, submissionId:submission.submissionId, outcome:relay
+      });
+    }
     const receipt = await sendFundingReceipt(submission, result);
     if (receipt.status === 'retryable' || receipt.status === 'blocked') {
       console.warn('Funding receipt delivery not accepted', {
