@@ -91,7 +91,7 @@ function setup(options: {
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-it('sends a plain receipt after persistence; duplicate deliveries reuse one provider key and payload', async () => {
+it('sends a responsive HTML receipt with text fallback after persistence; duplicate deliveries reuse one provider key and payload', async () => {
   const x = setup();
   expect((await (await POST(x.request())).json()).persistence).toBe('created');
   expect((await (await POST(x.request('evt-different'))).json()).persistence).toBe('duplicate_replayed');
@@ -104,7 +104,7 @@ it('sends a plain receipt after persistence; duplicate deliveries reuse one prov
       from:'Moonshine Capital <funding@example.invalid>',
       to:[applicantEmail],subject:FUNDING_RECEIPT_SUBJECT,
       text:[
-        'You recently submitted a funding request through Moonshine Capital, and we wanted to let you know it made it to us.',
+        "You recently submitted a funding request through Moonshine Capital. We've received it, and you didn't even have to fax us anything. I know. Revolutionary.",
         'Our team will review your request and reach out if we need anything else.',
         'Thanks for giving us the opportunity to help.',
         'The Funding Desk',
@@ -112,6 +112,13 @@ it('sends a plain receipt after persistence; duplicate deliveries reuse one prov
     },
   });
   expect(x.mailCalls[0].body.text).not.toContain(applicantEmail);
+  const html = x.mailCalls[0].body.html;
+  expect(html).toContain('fax us anything. I know. Revolutionary.');
+  expect(html).toContain('https://media.giphy.com/media/l2SpMDbxk09bYpGPC/giphy.gif');
+  expect(html).toContain('width="440"');
+  expect(html).toContain('max-width:100%;height:auto');
+  expect(html).toContain('Our team will review your request');
+  expect(html).not.toContain(applicantEmail);
   expect(x.accepted.size).toBe(1);
 });
 

@@ -1,6 +1,6 @@
 # Funding application email receipt
 
-The signed Portal Tally webhook saves a completed Funding for ANY Reason application (form w4R2Ad), then can send one plain transactional email. The verified contact and privacy answers and original timestamp must be present. No partner, quote, marketing, approval, lender, or account-access message is included. Other forms and manual review are unchanged.
+The signed Portal Tally webhook saves a completed Funding for ANY Reason application (form w4R2Ad), then can send one transactional HTML email with a plain-text fallback. The verified contact and privacy answers and original timestamp must be present. No partner, quote, marketing, approval, lender, or account-access message is included. Other forms and manual review are unchanged.
 
 ## Approved copy
 
@@ -8,7 +8,9 @@ From: Moonshine Capital <funding@distilledfunding.com> (configured sender)
 
 Subject: We received your funding request
 
-> You recently submitted a funding request through Moonshine Capital, and we wanted to let you know it made it to us.
+> You recently submitted a funding request through Moonshine Capital. We've received it, and you didn't even have to fax us anything. I know. Revolutionary.
+>
+> [Office Space printer GIF](https://giphy.com/gifs/foxhomeent-l2SpMDbxk09bYpGPC)
 >
 > Our team will review your request and reach out if we need anything else.
 >
@@ -16,7 +18,7 @@ Subject: We received your funding request
 >
 > The Funding Desk
 
-The Funding Desk is the signature. The original submission cutoff and receipt deduplication are unchanged.
+The public GIF URL contains no recipient identifiers. Display at 440px wide, constrained to the available width; plain-text recipients see the same confirmation and next steps without the image. The Funding Desk is the signature. The original submission cutoff and receipt deduplication are unchanged.
 
 ## Internal gate (no Tally submission or production write)
 

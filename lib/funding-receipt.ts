@@ -15,12 +15,22 @@ type ReceiptResult =
   | { status: 'blocked' | 'retryable'; reason: string };
 
 export const FUNDING_RECEIPT_SUBJECT = 'We received your funding request';
-export const FUNDING_RECEIPT_TEXT = [
-  'You recently submitted a funding request through Moonshine Capital, and we wanted to let you know it made it to us.',
+const RECEIPT_PARAGRAPHS = [
+  "You recently submitted a funding request through Moonshine Capital. We've received it, and you didn't even have to fax us anything. I know. Revolutionary.",
   'Our team will review your request and reach out if we need anything else.',
   'Thanks for giving us the opportunity to help.',
   'The Funding Desk',
-].join('\n\n');
+];
+export const FUNDING_RECEIPT_TEXT = RECEIPT_PARAGRAPHS.join('\n\n');
+// Static, publicly shared film reaction; no recipient data in the image URL.
+export const FUNDING_RECEIPT_GIF = 'https://media.giphy.com/media/l2SpMDbxk09bYpGPC/giphy.gif';
+export const FUNDING_RECEIPT_HTML = [
+  '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#222;">',
+  '<p style="margin:0 0 16px;">' + RECEIPT_PARAGRAPHS[0] + '</p>',
+  '<p style="margin:0 0 16px;"><img src="' + FUNDING_RECEIPT_GIF + '" alt="Office Space: the printer meets its match" width="440" style="display:block;width:440px;max-width:100%;height:auto;border:0;" /></p>',
+  ...RECEIPT_PARAGRAPHS.slice(1).map(paragraph => '<p style="margin:0 0 16px;">' + paragraph + '</p>'),
+  '</div>',
+].join('');
 
 /** Called only after the signed intake has been persisted. Never sends marketing or follow-ups. */
 export async function sendFundingReceipt(
@@ -73,6 +83,7 @@ export async function sendFundingReceipt(
         to: [to],
         subject: FUNDING_RECEIPT_SUBJECT,
         text: FUNDING_RECEIPT_TEXT,
+        html: FUNDING_RECEIPT_HTML,
       }),
     });
     // Never log provider payloads, which can contain addresses.
