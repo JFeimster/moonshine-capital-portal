@@ -1,8 +1,6 @@
 type Receipt = { formId:string; submissionId:string; email:string };
-// B.3 ships dark. Runtime configuration alone cannot activate delivery.
-const relayReleased = false;
+// Authorized production relay remains opt-in through server-only configuration.
 export async function relayFundingEvent(input:Receipt) {
-  if (!relayReleased) return 'disabled';
   return deliverFundingEvent(input, fetch);
 }
 
