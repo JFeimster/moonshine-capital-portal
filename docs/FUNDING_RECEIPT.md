@@ -20,6 +20,12 @@ Subject: We received your funding request
 
 The public GIF URL contains no recipient identifiers. Display at 440px wide, constrained to the available width; plain-text recipients see the same confirmation and next steps without the image. The Funding Desk is the signature. The original submission cutoff and receipt deduplication are unchanged.
 
+## Resend template ownership
+
+Published R01: https://resend.com/templates/3b3d238b-9c90-47a7-96a1-bd27a9920bb7/editor
+
+For eligible submissions at or after 2026-12-30T10:35:00Z the sender references this published template by ID. Resend owns the subject, body and generated plain-text alternative; the existing configured From mailbox remains authoritative. Edit and publish future copy changes in Resend. The old inline body is retained only for older pre-cutover receipts so in-flight retries use the identical API payload and idempotency key. No change to original receipt eligibility, 20-hour window, consent, or intake workflow. No fallback send on template rejection.
+
 ## Internal gate (no Tally submission or production write)
 
 1. Leave Production mode unset/off. Use an authorized sending-only Resend key and verified sender address, and one Moonshine-controlled test mailbox.

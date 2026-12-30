@@ -15,6 +15,10 @@ type ReceiptResult =
   | { status: 'blocked' | 'retryable'; reason: string };
 
 export const FUNDING_RECEIPT_SUBJECT = 'We received your funding request';
+// Select by the original submission, not delivery time, so pre-cutover retries retain
+// their exact prior provider payload and idempotency key. The native template is published.
+export const FUNDING_RECEIPT_TEMPLATE_ID = '3b3d238b-9c90-47a7-96a1-bd27a9920bb7';
+export const FUNDING_RECEIPT_TEMPLATE_CUTOVER = '2026-12-30T10:35:00Z';
 const RECEIPT_PARAGRAPHS = [
   "You recently submitted a funding request through Moonshine Capital. We've received it, and you didn't even have to fax us anything. I know. Revolutionary.",
   'Our team will review your request and reach out if we need anything else.',
@@ -81,9 +85,9 @@ export async function sendFundingReceipt(
       body: JSON.stringify({
         from: 'Moonshine Capital <' + from + '>',
         to: [to],
-        subject: FUNDING_RECEIPT_SUBJECT,
-        text: FUNDING_RECEIPT_TEXT,
-        html: FUNDING_RECEIPT_HTML,
+        ...(original >= Date.parse(FUNDING_RECEIPT_TEMPLATE_CUTOVER)
+          ? {template:{id:FUNDING_RECEIPT_TEMPLATE_ID}}
+          : {subject:FUNDING_RECEIPT_SUBJECT,text:FUNDING_RECEIPT_TEXT,html:FUNDING_RECEIPT_HTML}),
       }),
     });
     // Never log provider payloads, which can contain addresses.

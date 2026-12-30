@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { POST } from '../app/api/webhooks/tally/route';
 import { FUNDING_QUESTIONS as Q } from '../lib/funding-consent';
-import { FUNDING_RECEIPT_SUBJECT } from '../lib/funding-receipt';
+import { FUNDING_RECEIPT_SUBJECT, FUNDING_RECEIPT_TEMPLATE_ID, FUNDING_RECEIPT_TEMPLATE_CUTOVER } from '../lib/funding-receipt';
 
 const original = '2026-12-20T06:00:00Z';
 const start = '2026-12-20T05:00:00Z';
@@ -11,7 +11,7 @@ const applicantEmail = 'synthetic@example.invalid';
 const secret = 'test-secret';
 
 function setup(options: {
-  mode?: string; vercel?: string; submission?: string; to?: string; at?: string; startAt?: string;
+  mode?: string; vercel?: string; submission?: string; to?: string; at?: string; startAt?: string; nowAt?: string;
   denied?: boolean; notionFailure?: boolean; providerFailures?: number; sender?: string;
 } = {}) {
   const formId = 'w4R2Ad';
@@ -26,7 +26,7 @@ function setup(options: {
   vi.stubEnv('FUNDING_RECEIPT_INTERNAL_EMAIL', internalEmail);
   vi.stubEnv('FUNDING_RECEIPT_FROM', sender);
   vi.stubEnv('RESEND_API_KEY', 'fake-test-key');
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-20T07:00:00Z'));
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse(options.nowAt ?? '2026-12-20T07:00:00Z'));
 
   const q = Q[formId];
   const receiptKey = 'tally:' + formId + ':' + submission;
@@ -156,4 +156,23 @@ it('allows only a named internal address for synthetic deliveries outside produc
   expect(x.mailCalls).toHaveLength(1);
   expect(x.mailCalls[0].body.to).toEqual([internalEmail]);
   expect(x.mailCalls[0].key).toBe('funding-receipt/internal/w4R2Ad/receipt-smoke-synthetic');
+});
+
+it('uses the published native template for new requests and preserves a single idempotency key', async()=>{
+  const x=setup({at:FUNDING_RECEIPT_TEMPLATE_CUTOVER,nowAt:'2026-12-30T10:36:00Z',startAt:'2026-12-29T13:11:00Z'});
+  expect((await POST(x.request())).ok).toBe(true);
+  expect((await POST(x.request('replayed-event'))).ok).toBe(true);
+  expect(x.mailCalls[0]).toEqual(x.mailCalls[1]);
+  expect(x.mailCalls[0]).toEqual({
+    key:'funding-receipt/live/w4R2Ad/synthetic-funding',
+    body:{from:'Moonshine Capital <funding@example.invalid>',to:[applicantEmail],template:{id:FUNDING_RECEIPT_TEMPLATE_ID}},
+  });
+  expect(x.accepted.size).toBe(1);
+});
+it('keeps the original inline payload for a pre-cutover submission retried after cutover',async()=>{
+  const x=setup({at:'2026-12-30T10:34:59Z',nowAt:'2026-12-30T10:36:00Z',startAt:'2026-12-29T13:11:00Z'});
+  expect((await POST(x.request())).ok).toBe(true);
+  expect(x.mailCalls[0].body.subject).toBe(FUNDING_RECEIPT_SUBJECT);
+  expect(x.mailCalls[0].body.html).toContain('giphy.gif');
+  expect(x.mailCalls[0].body).not.toHaveProperty('template');
 });
