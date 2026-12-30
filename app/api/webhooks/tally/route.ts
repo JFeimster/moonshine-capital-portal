@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { sendPartnerApplication } from '@/lib/partner-crm-ingest';
 import { upsertFundingLead } from '@/lib/funding-leads';
 import { sendFundingReceipt } from '@/lib/funding-receipt';
+import { scheduleFounderIntroduction } from '@/lib/funding-founder-intro';
 import { processFundingAgentJoin, processFundingAgentProfile } from '@/lib/intake/funding-agent';
 import {
   TallyWebhookPayload,
@@ -197,6 +198,16 @@ export async function POST(request: Request) {
       }, { status: 503 });
     }
 
+    // P01 is independent of receipt acceptance retries and is scheduled by Resend.
+    if (receipt.status === 'accepted' && relay === 'accepted') {
+      const intro = await scheduleFounderIntroduction(submission, result);
+      if (intro.status === 'retryable' || intro.status === 'blocked') {
+        console.warn('Founder introduction scheduling requires review', {formId:submission.formId,submissionId:submission.submissionId,reason:intro.reason});
+      }
+      if (intro.status === 'retryable') {
+        return NextResponse.json({success:false,error:'Funding lead saved; P01 schedule pending retry',retryable:true}, {status:503});
+      }
+    }
     if (relay === 'unconfirmed') {
       return NextResponse.json({success:false,error:'Funding lead saved; event synchronization pending retry',retryable:true}, {status:503});
     }

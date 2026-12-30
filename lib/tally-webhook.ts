@@ -239,7 +239,9 @@ export const TALLY_FORM_MAPPINGS: Record<string, FormMapping> = {
       firstName: { questionUuid: '651cbff8-9e8f-4114-b020-94c0df5bcef8', labels: ['What is your first name?'] },
       lastName: { questionUuid: 'c43e6de2-4ec3-4e56-ad9b-846fb1a0cdc6', labels: ['What is your last name?'] },
       phoneNumber: { questionUuid: '98a1c743-7b5f-4386-8652-f981c07d5d2c', labels: ['Phone number'] },
-      email: { questionUuid: '6c8665cf-8bb3-4795-b785-5f3e146ff960', labels: ['Primary email'] }
+      email: { questionUuid: '6c8665cf-8bb3-4795-b785-5f3e146ff960', labels: ['Primary email'] },
+      state: { questionUuid: 'bb0ac40a-a2da-4b44-8653-f104e1c970cc', labels: ['State'] },
+      postalCode: { questionUuid: '434b495d-54cc-4855-8a83-a86938195a3a', labels: ['Zip Code', 'ZIP Code', 'Postal Code'] }
     }
   }
 };
