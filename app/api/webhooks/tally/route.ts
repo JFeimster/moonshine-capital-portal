@@ -170,7 +170,10 @@ export async function POST(request: Request) {
     }
 
     const relay = await relayFundingEvent({formId:submission.formId,
-      submissionId:submission.submissionId,email:asString(submission.fields.email) || ''});
+      submissionId:submission.submissionId,email:asString(submission.fields.email) || '',
+      persistedRequestId:result.result === 'stale_stage_ignored' ? undefined : result.externalLeadId,
+      notionPageId:result.notionId,firstName:asString(submission.fields.firstName) || undefined,
+      lastName:asString(submission.fields.lastName) || undefined});
     if (relay !== 'accepted' && relay !== 'disabled') {
       console.warn('Funding event requires reconciliation', {
         formId:submission.formId, submissionId:submission.submissionId, outcome:relay
@@ -184,14 +187,18 @@ export async function POST(request: Request) {
         reason: receipt.reason,
       });
     }
-    // The intake is already saved. Retry only the receipt on a transient error;
-    // the next signed delivery reuses the same lead and idempotency key.
+    // The intake is already saved. Retry transient side-effect failures using the
+    // same canonical request and receipt idempotency keys; never retry identity review.
     if (receipt.status === 'retryable') {
       return NextResponse.json({
         success: false,
         error: 'Funding lead saved; receipt delivery pending retry',
         retryable: true,
       }, { status: 503 });
+    }
+
+    if (relay === 'unconfirmed') {
+      return NextResponse.json({success:false,error:'Funding lead saved; event synchronization pending retry',retryable:true}, {status:503});
     }
 
     return NextResponse.json({
