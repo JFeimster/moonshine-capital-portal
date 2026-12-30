@@ -1,0 +1,14 @@
+# E04: provider outcome → business options
+
+Published Resend template: [E04](https://resend.com/templates/1d4b28ce-f006-431a-9d73-0456152d55d4/editor).
+Source: checked Funding Help portal exact referral and current no-quote outcome. Zoho webhooks, automatic forwarding, POP, and IMAP are unavailable on the current mail plan; the previously designed Zoho notice is a review-only alternative, not enabled. Scheduled authorized portal watcher is the no-upgrade trigger.
+
+- Only genuine new quote outcomes at or after 2026-12-30 13:20 UTC; provider referral IDs 983236, 983238, 983240 and corresponding original three Tally requests excluded.
+- Verify exact referral URL /clients/edit/<id>, current No Quote / zero quote activity (not merely a name in a message), independently match applicant name and exact email/phone to authoritative original Tally/CRM request, or exact earlier provider-referral mapping. Ambiguous or multiple cases are review only. No credit decision by the watcher; the provider outcome is already made.
+- Signed operator request: POST /api/webhooks/e04, Authorization Bearer FUNDING_E04_OPERATOR_SECRET, JSON request_id, referral_id, email, quoted_at (real observed provider outcome timestamp), outcome=no_quote, identity_verified=true. Token is scoped to this endpoint, production only, separately from existing inter-project relay. Never log or display the secret, DOB, credit score, report, body, or address.
+- Portal checks production flag, existing PCC's canonical lead/CRM gate, and original Notion identity and contact consent. PCC atomically reserves two existing lead_events idempotency keys (referral and request); no new database or duplicate CRM records. Then Portal sends published E04 from funding@distilledfunding.com; Reply-To jason@distilledfunding.com; existing HubSpot BCC logs exact applicant correspondence. The result summary defaults to the approved neutral personal review outcome, and the business-options link retains attribution. No provider names.
+- A successful Resend acceptance is recorded by message ID on the existing ledger. If acceptance is uncertain, inspect Resend actual history by exact tag / recipient before resolving; never automatically re-send a claimed event. Native Resend tracking applies; HubSpot BCC is correspondence logging, not native tracking.
+- New provider result detected during approved applicant local daytime window: dispatch only after confirming current response and no superseding correspondence, appointment, withdrawal, pause, opt-out, or duplicate. When after hours, wait until next local morning. No historical replay or synthetic production email.
+- Tests: unauthorized, missing consent, duplicate, exact native template and acceptance recording; pilot exclusions and verified outcomes. First genuine delivery still requires verifying actual Resend acceptance/delivery and HubSpot timeline.
+
+Linked gate: partner-command-center main 328ac02b313542c7daef1271eaaeb990da517421.
