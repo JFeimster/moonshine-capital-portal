@@ -100,7 +100,16 @@ it('sends a plain receipt after persistence; duplicate deliveries reuse one prov
   expect(x.mailCalls[0]).toEqual(x.mailCalls[1]);
   expect(x.mailCalls[0]).toMatchObject({
     key:'funding-receipt/live/w4R2Ad/synthetic-funding',
-    body:{to:[applicantEmail],subject:FUNDING_RECEIPT_SUBJECT},
+    body:{
+      from:'Moonshine Capital <funding@example.invalid>',
+      to:[applicantEmail],subject:FUNDING_RECEIPT_SUBJECT,
+      text:[
+        'You recently submitted a funding request through Moonshine Capital, and we wanted to let you know it made it to us.',
+        'Our team will review your request and reach out if we need anything else.',
+        'Thanks for giving us the opportunity to help.',
+        'The Funding Desk',
+      ].join('\n\n'),
+    },
   });
   expect(x.mailCalls[0].body.text).not.toContain(applicantEmail);
   expect(x.accepted.size).toBe(1);

@@ -2,6 +2,22 @@
 
 The signed Portal Tally webhook saves a completed Funding for ANY Reason application (form w4R2Ad), then can send one plain transactional email. The verified contact and privacy answers and original timestamp must be present. No partner, quote, marketing, approval, lender, or account-access message is included. Other forms and manual review are unchanged.
 
+## Approved copy
+
+From: Moonshine Capital <funding@distilledfunding.com> (configured sender)
+
+Subject: We received your funding request
+
+> You recently submitted a funding request through Moonshine Capital, and we wanted to let you know it made it to us.
+>
+> Our team will review your request and reach out if we need anything else.
+>
+> Thanks for giving us the opportunity to help.
+>
+> The Funding Desk
+
+The Funding Desk is the signature. The original submission cutoff and receipt deduplication are unchanged.
+
 ## Internal gate (no Tally submission or production write)
 
 1. Leave Production mode unset/off. Use an authorized sending-only Resend key and verified sender address, and one Moonshine-controlled test mailbox.
