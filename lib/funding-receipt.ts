@@ -16,10 +16,10 @@ type ReceiptResult =
 
 export const FUNDING_RECEIPT_SUBJECT = 'We received your funding request';
 export const FUNDING_RECEIPT_TEXT = [
-  'Your funding request is in. The Moonshine Capital team will review it and reach out if we need anything else.',
-  'This confirms receipt, not approval or a funding offer.',
-  'Thanks for reaching out,',
-  'Moonshine Capital',
+  'You recently submitted a funding request through Moonshine Capital, and we wanted to let you know it made it to us.',
+  'Our team will review your request and reach out if we need anything else.',
+  'Thanks for giving us the opportunity to help.',
+  'The Funding Desk',
 ].join('\n\n');
 
 /** Called only after the signed intake has been persisted. Never sends marketing or follow-ups. */
