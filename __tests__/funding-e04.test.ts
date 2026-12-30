@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { POST, buildE04Summary } from '../app/api/webhooks/e04/route';
+import { POST } from '../app/api/webhooks/e04/route';
+import { buildE04Summary } from '../lib/funding-e04-summary';
 const secret='synthetic-operator-token-not-real-123456';
 const email='applicant@example.com';
 const caseId='tally:w4R2Ad:synthetic';
